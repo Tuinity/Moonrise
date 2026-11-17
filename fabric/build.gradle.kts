@@ -73,6 +73,7 @@ fabricModJson {
     icon("assets/moonrise/icon.png")
     environment = Environment.ANY
     entrypoint("modmenu", "ca.spottedleaf.moonrise.fabric.MoonriseModMenuHook")
+    mainEntrypoint("ca.spottedleaf.moonrise.fabric.MoonriseFabric")
     clientEntrypoint("ca.spottedleaf.moonrise.fabric.MoonriseFabricClient")
     mixin("moonrise.mixins.json")
     mixin("moonrise-fabric.mixins.json")
