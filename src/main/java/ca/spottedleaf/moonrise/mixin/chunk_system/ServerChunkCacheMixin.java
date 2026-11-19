@@ -84,10 +84,21 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
         this.chunkHoldersToBroadcast.remove(chunkHolder.vanillaChunkHolder);
     }
 
+    /**
+     * Vanilla's getChunkFutureMainThread, which every loading getChunk and getChunkFuture goes through, holds the
+     * requested chunk with an unknown ticket at the requested status's level.
+     */
+    @Unique
+    private void addUnknownTicket(final int chunkX, final int chunkZ, final ChunkStatus toStatus) {
+        ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager
+            .addTicketAtLevel(TicketType.UNKNOWN, CoordinateUtils.getChunkKey(chunkX, chunkZ), ChunkLevel.byStatus(toStatus), null);
+    }
+
     @Unique
     private ChunkAccess syncLoad(final int chunkX, final int chunkZ, final ChunkStatus toStatus) {
         final ChunkTaskScheduler chunkTaskScheduler = ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler();
         final CompletableFuture<ChunkAccess> completable = new CompletableFuture<>();
+        this.addUnknownTicket(chunkX, chunkZ, toStatus);
         chunkTaskScheduler.scheduleChunkLoad(
                 chunkX, chunkZ, toStatus, true, Priority.BLOCKING,
                 completable::complete
@@ -239,6 +250,10 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
                                                                               final ChunkStatus toStatus,
                                                                               final boolean create, final boolean intendingToBlock) {
         TickThread.ensureTickThread(this.level, chunkX, chunkZ, "Scheduling chunk load off-main");
+
+        if (create) {
+            this.addUnknownTicket(chunkX, chunkZ, toStatus);
+        }
 
         final int minLevel = ChunkLevel.byStatus(toStatus);
         final NewChunkHolder chunkHolder = ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(chunkX, chunkZ);

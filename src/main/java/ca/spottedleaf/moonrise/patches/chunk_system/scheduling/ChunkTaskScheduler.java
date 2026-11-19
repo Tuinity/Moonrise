@@ -527,8 +527,12 @@ public final class ChunkTaskScheduler {
             return this.world.getChunkSource().getChunk(chunkX, chunkZ, status, true);
         }
 
+        final int ticketLevel = getTicketLevel(status);
+
         ChunkAccess loaded = ((ChunkSystemServerLevel)this.world).moonrise$getSpecificChunkIfLoaded(chunkX, chunkZ, status);
         if (loaded != null) {
+            // as Vanilla's getChunk, hold the chunk with an unknown ticket whether or not it was loaded
+            this.chunkHolderManager.addTicketAtLevel(TicketType.UNKNOWN, chunkX, chunkZ, ticketLevel, null);
             return loaded;
         }
 
@@ -539,8 +543,8 @@ public final class ChunkTaskScheduler {
             );
         }
 
+        this.chunkHolderManager.addTicketAtLevel(TicketType.UNKNOWN, chunkX, chunkZ, ticketLevel, null);
         final Long ticketId = getNextNonFullLoadId();
-        final int ticketLevel = getTicketLevel(status);
         this.chunkHolderManager.addTicketAtLevel(NON_FULL_CHUNK_LOAD, chunkX, chunkZ, ticketLevel, ticketId);
         this.chunkHolderManager.processTicketUpdates();
 
