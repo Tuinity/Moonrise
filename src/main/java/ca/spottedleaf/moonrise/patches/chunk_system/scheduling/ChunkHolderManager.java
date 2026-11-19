@@ -14,6 +14,7 @@ import ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.poi.PoiChunk;
+import ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader;
 import ca.spottedleaf.moonrise.patches.chunk_system.queue.ChunkUnloadQueue;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkLoadTask;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkProgressionTask;
@@ -572,7 +573,9 @@ public final class ChunkHolderManager {
     }
 
     <T> boolean addTicketAtLevel(final TicketType type, final long chunk, final int level, final T identifier, final boolean lock) {
-        final long removeDelay = type.timeout() <= 0 ? NO_TIMEOUT_MARKER : type.timeout();
+        // our own delay tickets are removed after exactly timeout purges, unlike Vanilla's timeout + 1
+        final boolean internalDelay = type == UNLOAD_COOLDOWN || type == RegionizedPlayerChunkLoader.PLAYER_TICKET_DELAYED;
+        final long removeDelay = type.timeout() <= 0 ? NO_TIMEOUT_MARKER : (internalDelay ? type.timeout() - 1L : type.timeout());
         if (level > MAX_TICKET_LEVEL) {
             return false;
         }
@@ -678,7 +681,7 @@ public final class ChunkHolderManager {
             final int newLevel = getTicketLevelAt(ticketsAtChunk);
             // we should not change the ticket levels while the target region may be ticking
             if (oldLevel != newLevel) {
-                final Ticket unknownTicket = new Ticket(TicketType.UNKNOWN, level);
+                final Ticket unknownTicket = new Ticket(TicketType.UNKNOWN, level, 0L);
                 if (ticketsAtChunk.add(unknownTicket)) {
                     this.addExpireCount(chunkX, chunkZ);
                     this.addTicketCounter(TicketType.UNKNOWN, chunk);
@@ -793,7 +796,8 @@ public final class ChunkHolderManager {
         }
         --removeDelay;
         ((ChunkSystemTicket<?>)(Object)ticket).moonrise$setRemoveDelay(removeDelay);
-        return removeDelay <= 0L;
+        // Vanilla removes a ticket on the purge after its timeout has run out
+        return removeDelay < 0L;
     }
 
     public void tick() {
