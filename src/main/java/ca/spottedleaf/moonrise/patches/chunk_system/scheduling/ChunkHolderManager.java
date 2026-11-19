@@ -71,6 +71,9 @@ public final class ChunkHolderManager {
     public static final int MAX_TICKET_LEVEL = ChunkLevel.MAX_LEVEL; // inclusive
 
     public static final TicketType UNLOAD_COOLDOWN = ChunkSystemTicketType.create("chunk_system:unload_cooldown", null, 5L * 20L);
+    // delays a ticket level decrease caused by a ticket removal by one purge; behaves as Vanilla's unknown ticket,
+    // but is kept apart from it so that Vanilla's own unknown tickets are not expired while the tick rate is frozen
+    public static final TicketType REMOVAL_DELAY = ChunkSystemTicketType.create("chunk_system:removal_delay", null, TicketType.UNKNOWN.timeout(), TicketType.UNKNOWN.flags());
 
     private static final long NO_TIMEOUT_MARKER = Long.MIN_VALUE;
     public final ReentrantAreaLock ticketLockArea;
@@ -681,10 +684,10 @@ public final class ChunkHolderManager {
             final int newLevel = getTicketLevelAt(ticketsAtChunk);
             // we should not change the ticket levels while the target region may be ticking
             if (oldLevel != newLevel) {
-                final Ticket unknownTicket = new Ticket(TicketType.UNKNOWN, level, 0L);
+                final Ticket unknownTicket = new Ticket(REMOVAL_DELAY, level, 0L);
                 if (ticketsAtChunk.add(unknownTicket)) {
                     this.addExpireCount(chunkX, chunkZ);
-                    this.addTicketCounter(TicketType.UNKNOWN, chunk);
+                    this.addTicketCounter(REMOVAL_DELAY, chunk);
                 } else {
                     throw new IllegalStateException("Should have been able to add " + unknownTicket + " to " + ticketsAtChunk);
                 }
@@ -789,9 +792,13 @@ public final class ChunkHolderManager {
     }
 
     // ret true if expired
-    public static boolean tickTicket(final Ticket ticket) {
+    public static boolean tickTicket(final Ticket ticket, final boolean purge) {
         long removeDelay = ((ChunkSystemTicket<?>)(Object)ticket).moonrise$getRemoveDelay();
         if (removeDelay == NO_TIMEOUT_MARKER) {
+            return false;
+        }
+        // the tickets delaying a ticket level decrease are to be removed even when Vanilla is not purging tickets
+        if (!purge && ticket.getType() != REMOVAL_DELAY && ticket.getType() != RegionizedPlayerChunkLoader.PLAYER_TICKET_DELAYED) {
             return false;
         }
         --removeDelay;
@@ -801,7 +808,13 @@ public final class ChunkHolderManager {
     }
 
     public void tick() {
-        ++this.currentTick;
+        this.tick(true);
+    }
+
+    public void tick(final boolean purge) {
+        if (purge) {
+            ++this.currentTick;
+        }
 
         final int sectionShift = ((ChunkSystemServerLevel)this.world).moonrise$getRegionChunkShift();
 
@@ -849,7 +862,7 @@ public final class ChunkHolderManager {
                     if (tickets.size() > removedList.length) {
                         removedList = new Ticket[tickets.size()];
                     }
-                    final int removed = tickets.expireAndRemoveInto(removedList);
+                    final int removed = tickets.expireAndRemoveInto(removedList, purge);
                     final int levelAfter = getTicketLevelAt(tickets);
 
                     if (tickets.isEmpty()) {
