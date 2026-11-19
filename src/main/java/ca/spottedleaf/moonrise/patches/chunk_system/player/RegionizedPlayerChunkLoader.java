@@ -525,7 +525,7 @@ public final class RegionizedPlayerChunkLoader {
 
         private static boolean wantChunkLoaded(final int centerX, final int centerZ, final int chunkX, final int chunkZ,
                                                final int sendRadius) {
-            // expect sendRadius to be = 1 + target viewable radius
+            // sendRadius is the view distance, includeNeighbors adds the extra ring as Vanilla does
             return ChunkTrackingView.isWithinDistance(centerX, centerZ, sendRadius, chunkX, chunkZ, true);
         }
 
@@ -551,7 +551,7 @@ public final class RegionizedPlayerChunkLoader {
                                                final int playerSendViewDistance, final int worldSendViewDistance) {
             return Math.min(
                 loadViewDistance - 1,
-                playerSendViewDistance < 0 ? (!PlatformHooks.get().configAutoConfigSendDistance() || clientViewDistance < 0 ? (worldSendViewDistance < 0 ? (loadViewDistance - 1) : worldSendViewDistance) : clientViewDistance + 1) : playerSendViewDistance
+                playerSendViewDistance < 0 ? (!PlatformHooks.get().configAutoConfigSendDistance() || clientViewDistance < 0 ? (worldSendViewDistance < 0 ? (loadViewDistance - 1) : worldSendViewDistance) : Math.max(2, clientViewDistance)) : playerSendViewDistance
             );
         }
 
