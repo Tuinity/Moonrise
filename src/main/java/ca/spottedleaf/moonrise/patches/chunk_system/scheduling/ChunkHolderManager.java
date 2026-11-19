@@ -75,7 +75,6 @@ public final class ChunkHolderManager {
     // but is kept apart from it so that Vanilla's own unknown tickets are not expired while the tick rate is frozen
     public static final TicketType REMOVAL_DELAY = ChunkSystemTicketType.create("chunk_system:removal_delay", null, TicketType.UNKNOWN.timeout(), TicketType.UNKNOWN.flags());
 
-    private static final long NO_TIMEOUT_MARKER = Long.MIN_VALUE;
     public final ReentrantAreaLock ticketLockArea;
 
     private final ConcurrentChainedLong2ReferenceHashTable<TicketSet> tickets = ConcurrentChainedLong2ReferenceHashTable.createWithCapacity(ConcurrentChainedLong2ReferenceHashTable.defaultCapacity(), 0.25f);
@@ -576,16 +575,23 @@ public final class ChunkHolderManager {
     }
 
     <T> boolean addTicketAtLevel(final TicketType type, final long chunk, final int level, final T identifier, final boolean lock) {
+        return this.addTicketAtLevel(type, chunk, level, identifier, getDefaultRemoveDelay(type), lock);
+    }
+
+    private static long getDefaultRemoveDelay(final TicketType type) {
         // our own delay tickets are removed after exactly timeout purges, unlike Vanilla's timeout + 1
         final boolean internalDelay = type == UNLOAD_COOLDOWN || type == RegionizedPlayerChunkLoader.PLAYER_TICKET_DELAYED;
-        final long removeDelay = type.timeout() <= 0 ? NO_TIMEOUT_MARKER : (internalDelay ? type.timeout() - 1L : type.timeout());
+        return internalDelay ? type.timeout() - 1L : type.timeout();
+    }
+
+    public <T> boolean addTicketAtLevel(final TicketType type, final long chunk, final int level, final T identifier, final long removeDelay, final boolean lock) {
         if (level > MAX_TICKET_LEVEL) {
             return false;
         }
 
         final int chunkX = CoordinateUtils.getChunkX(chunk);
         final int chunkZ = CoordinateUtils.getChunkZ(chunk);
-        final Ticket ticket = new Ticket(type, level, removeDelay);
+        final Ticket ticket = new Ticket(type, level, type.hasTimeout() ? removeDelay : type.timeout());
         ((ChunkSystemTicket<T>)(Object)ticket).moonrise$setIdentifier(identifier);
 
         final ReentrantAreaLock.Node ticketLock = lock ? this.ticketLockArea.lock(chunkX, chunkZ) : null;
@@ -596,20 +602,15 @@ public final class ChunkHolderManager {
 
             final int levelBefore = getTicketLevelAt(ticketsAtChunk);
             final Ticket current = ticketsAtChunk.replace(ticket);
+            if (current != ticket && type.hasTimeout()) {
+                // as in Vanilla, adding a ticket that is already present restarts its timeout
+                ((ChunkSystemTicket<T>)(Object)ticket).moonrise$setRemoveDelay(getDefaultRemoveDelay(type));
+            }
             final int levelAfter = getTicketLevelAt(ticketsAtChunk);
 
-            if (current != ticket) {
-                final long oldRemoveDelay = ((ChunkSystemTicket<T>)(Object)current).moonrise$getRemoveDelay();
-                if (removeDelay != oldRemoveDelay) {
-                    if (oldRemoveDelay != NO_TIMEOUT_MARKER && removeDelay == NO_TIMEOUT_MARKER) {
-                        this.removeExpireCount(chunkX, chunkZ);
-                    } else if (oldRemoveDelay == NO_TIMEOUT_MARKER) {
-                        // since old != new, we have that NO_TIMEOUT_MARKER != new
-                        this.addExpireCount(chunkX, chunkZ);
-                    }
-                }
-            } else {
-                if (removeDelay != NO_TIMEOUT_MARKER) {
+            // note: a replaced ticket is of the same type, and so does not change the expire count
+            if (current == ticket) {
+                if (type.hasTimeout()) {
                     this.addExpireCount(chunkX, chunkZ);
                 }
                 this.addTicketCounter(type, chunk);
@@ -693,8 +694,7 @@ public final class ChunkHolderManager {
                 }
             }
 
-            final long removeDelay = ((ChunkSystemTicket<T>)(Object)ticket).moonrise$getRemoveDelay();
-            if (removeDelay != NO_TIMEOUT_MARKER) {
+            if (type.hasTimeout()) {
                 this.removeExpireCount(chunkX, chunkZ);
             }
 
@@ -793,18 +793,16 @@ public final class ChunkHolderManager {
 
     // ret true if expired
     public static boolean tickTicket(final Ticket ticket, final boolean purge) {
-        long removeDelay = ((ChunkSystemTicket<?>)(Object)ticket).moonrise$getRemoveDelay();
-        if (removeDelay == NO_TIMEOUT_MARKER) {
+        if (!ticket.getType().hasTimeout()) {
             return false;
         }
         // the tickets delaying a ticket level decrease are to be removed even when Vanilla is not purging tickets
         if (!purge && ticket.getType() != REMOVAL_DELAY && ticket.getType() != RegionizedPlayerChunkLoader.PLAYER_TICKET_DELAYED) {
             return false;
         }
-        --removeDelay;
-        ((ChunkSystemTicket<?>)(Object)ticket).moonrise$setRemoveDelay(removeDelay);
+        ticket.decreaseTicksLeft();
         // Vanilla removes a ticket on the purge after its timeout has run out
-        return removeDelay < 0L;
+        return ticket.isTimedOut();
     }
 
     public void tick() {
