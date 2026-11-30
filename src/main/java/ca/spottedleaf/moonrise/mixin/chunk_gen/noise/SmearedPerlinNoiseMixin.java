@@ -50,19 +50,19 @@ abstract class SmearedPerlinNoiseMixin extends PerlinNoise implements ChunkGenPe
         float g111y = 0.0F;
         int index = 0;
 
-        for(int indexZ = 0; indexZ < volume.sizeZ(); ++indexZ) {
-            double z = wrap((double)volume.blockZ(indexZ) * xzScale) + this.offsetZ;
-            int floorZ = Mth.floor(z);
-            float relativeZ = (float)(z - (double)floorZ);
-            float alphaZ = Mth.smoothstep(relativeZ);
+        for(int indexX = 0; indexX < volume.sizeX(); ++indexX) {
+            double x = wrap((double)volume.blockX(indexX) * xzScale) + this.offsetX;
+            int floorX = Mth.floor(x);
+            float relativeX = (float)(x - (double)floorX);
+            int x0 = this.permute(floorX);
+            int x1 = this.permute(floorX + 1);
+            float alphaX = Mth.smoothstep(relativeX);
 
-            for(int indexX = 0; indexX < volume.sizeX(); ++indexX) {
-                double x = wrap((double)volume.blockX(indexX) * xzScale) + this.offsetX;
-                int floorX = Mth.floor(x);
-                float relativeX = (float)(x - (double)floorX);
-                int x0 = this.permute(floorX);
-                int x1 = this.permute(floorX + 1);
-                float alphaX = Mth.smoothstep(relativeX);
+            for(int indexZ = 0; indexZ < volume.sizeZ(); ++indexZ) {
+                double z = wrap((double)volume.blockZ(indexZ) * xzScale) + this.offsetZ;
+                int floorZ = Mth.floor(z);
+                float relativeZ = (float)(z - (double)floorZ);
+                float alphaZ = Mth.smoothstep(relativeZ);
                 int lastFloorY = Integer.MIN_VALUE;
 
                 for(int indexY = 0; indexY < volume.sizeY(); ++indexY) {
@@ -201,12 +201,11 @@ abstract class SmearedPerlinNoiseMixin extends PerlinNoise implements ChunkGenPe
             cz.relative = relative;
         }
 
-        // index = indexY + indexX*(sizeY) + indexZ*(sizeY*sizeX)
+        // index = indexY + indexZ*(sizeY) + indexX*(sizeY*sizeZ)
 
         final char[] p = ((ChunkGenPerlinNoise)this).moonrise$getPAdj();
 
-        // re-order X to be primary so we never repeat the p table lookup
-        // note: this means we can no longer store index
+        int index = 0;
         for (int indexX = 0; indexX < sX; ++indexX) {
             final NoiseGradients.CoordCache cx = cacheX[indexX];
             final int floorX = cx.floor;
@@ -223,7 +222,6 @@ abstract class SmearedPerlinNoiseMixin extends PerlinNoise implements ChunkGenPe
                 final float relativeZ = cz.relative;
                 int lastFloorY = Integer.MIN_VALUE;
 
-                int index = sY*(indexX + indexZ*sX);
                 for (int indexY = 0; indexY < sY; ++indexY) {
                     final NoiseGradients.CoordCache cy = cacheY[indexY];
                     final int floorY = cy.floor;
