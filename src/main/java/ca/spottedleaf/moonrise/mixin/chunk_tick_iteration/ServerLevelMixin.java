@@ -61,7 +61,7 @@ abstract class ServerLevelMixin implements ChunkTickServerLevel {
         final NewChunkHolder chunkHolder = ((ChunkSystemServerLevel)(ServerLevel)(Object)this).moonrise$getChunkTaskScheduler()
             .chunkHolderManager.getChunkHolder(chunkKey);
 
-        if (chunkHolder == null || !chunkHolder.isTickingReady()) {
+        if (chunkHolder == null || !chunkHolder.isEntityTickingReady()) {
             return;
         }
 
@@ -84,10 +84,12 @@ abstract class ServerLevelMixin implements ChunkTickServerLevel {
             return;
         }
 
+        this.playerTickingRequests.remove(chunkKey);
+
         final NewChunkHolder chunkHolder = ((ChunkSystemServerLevel)(ServerLevel)(Object)this).moonrise$getChunkTaskScheduler()
             .chunkHolderManager.getChunkHolder(chunkKey);
 
-        if (chunkHolder == null || !chunkHolder.isTickingReady()) {
+        if (chunkHolder == null || !chunkHolder.isEntityTickingReady()) {
             return;
         }
 
