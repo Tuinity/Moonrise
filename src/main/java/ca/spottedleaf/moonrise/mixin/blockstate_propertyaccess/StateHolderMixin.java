@@ -109,7 +109,7 @@ abstract class StateHolderMixin<O, S> implements PropertyAccessStateHolder<O, S>
      * @author Spottedleaf
      */
     @Overwrite
-    public <T extends Comparable<T>, V extends T> S setValue(final Property<T> property, final V value) {
+    public <T extends Comparable<T>> S setValue(final Property<T> property, final T value) {
         final S ret = this.optimisedTable.set(this.tableIndex, property, value);
         if (ret != null) {
             return ret;
@@ -122,7 +122,7 @@ abstract class StateHolderMixin<O, S> implements PropertyAccessStateHolder<O, S>
      * @author Spottedleaf
      */
     @Overwrite
-    public <T extends Comparable<T>, V extends T> S trySetValue(final Property<T> property, final V value) {
+    public <T extends Comparable<T>> S trySetValue(final Property<T> property, final T value) {
         if (property == null) {
             return (S)(StateHolder<O, S>)(Object)this;
         }
