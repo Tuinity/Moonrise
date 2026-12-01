@@ -68,6 +68,9 @@ public final class NewChunkHolder {
 
     public final ChunkTaskScheduler scheduler;
 
+    // the chunk cache epoch (upper bits) and level (low 8 bits) of the last unknown ticket added by ServerChunkCache#getChunk
+    public long lastUnknownTicket = -1L;
+
     // load/unload state
 
     // chunk data state
