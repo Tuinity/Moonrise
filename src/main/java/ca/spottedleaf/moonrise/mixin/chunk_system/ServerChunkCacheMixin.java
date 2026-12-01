@@ -39,6 +39,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 @Mixin(ServerChunkCache.class)
@@ -61,11 +62,15 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
     @Final
     private Set<ChunkHolder> chunkHoldersToBroadcast;
 
+    @Shadow
+    private void clearCache() {
+        throw new UnsupportedOperationException("Implemented via mixin");
+    }
 
     @Unique
     private final ConcurrentChainedLong2ReferenceHashTable<LevelChunk> fullChunks = ConcurrentChainedLong2ReferenceHashTable.createWithCapacity(ConcurrentChainedLong2ReferenceHashTable.defaultCapacity(), 0.25f);
 
-    // advanced whenever Vanilla clears its last chunk cache
+    // advanced whenever Vanilla clears its last chunk cache, and after the ticket purge
     @Unique
     private long chunkCacheEpoch;
 
@@ -124,6 +129,24 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
             at = @At("HEAD")
     )
     private void advanceChunkCacheEpoch(final CallbackInfo ci) {
+        ++this.chunkCacheEpoch;
+    }
+
+    /**
+     * @reason The purge expires the unknown tickets added before it. Vanilla's last chunk cache only holds 4
+     *         chunks and is cleared whenever the ticket updates after the purge change anything, so a chunk read
+     *         again later in the tick almost always gets a new unknown ticket, see {@link #addUnknownTicket}
+     * @author Owen1212055
+     */
+    @Inject(
+            method = "tick",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/TicketStorage;purgeStaleTickets(Lnet/minecraft/server/level/ChunkMap;)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void advanceChunkCacheEpochOnPurge(final BooleanSupplier haveTime, final boolean tickChunks, final CallbackInfo ci) {
         ++this.chunkCacheEpoch;
     }
 
@@ -348,7 +371,11 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
      */
     @Overwrite
     public boolean runDistanceManagerUpdates() {
-        return ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
+        final boolean updated = ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
+        if (updated) {
+            this.clearCache();
+        }
+        return updated;
     }
 
     /**
