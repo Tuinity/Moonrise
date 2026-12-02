@@ -622,11 +622,7 @@ public final class RegionizedPlayerChunkLoader {
         }
 
         private boolean wantChunkSent(final int chunkX, final int chunkZ) {
-            final int dx = this.lastChunkX - chunkX;
-            final int dz = this.lastChunkZ - chunkZ;
-            return (Math.max(Math.abs(dx), Math.abs(dz)) <= (this.lastSendDistance + 1)) && wantChunkLoaded(
-                this.lastChunkX, this.lastChunkZ, chunkX, chunkZ, this.lastSendDistance
-            );
+            return wantChunkLoaded(this.lastChunkX, this.lastChunkZ, chunkX, chunkZ, this.lastSendDistance);
         }
 
         private boolean wantChunkTicked(final int chunkX, final int chunkZ) {
@@ -1000,12 +996,8 @@ public final class RegionizedPlayerChunkLoader {
                 final int squareDistance = Math.max(Math.abs(dx), Math.abs(dz));
                 final int manhattanDistance = Math.abs(dx) + Math.abs(dz);
 
-                // since chunk sending is not by radius alone, we need an extra check here to account for
-                // everything <= sendDistance
-                // Note: Vanilla may want to send chunks outside the send view distance, so we do need
-                // the dist <= view check
-                final boolean sendChunk = (squareDistance <= (sendViewDistance + 1))
-                    && wantChunkLoaded(currentChunkX, currentChunkZ, chunkX, chunkZ, sendViewDistance);
+                // wantChunkLoaded already limits the send area to sendViewDistance + 1 (Vanilla's outer ring)
+                final boolean sendChunk = wantChunkLoaded(currentChunkX, currentChunkZ, chunkX, chunkZ, sendViewDistance);
                 final boolean sentChunk = sendChunk ? this.sentChunks.contains(chunk) : this.sentChunks.remove(chunk);
 
                 if (!sendChunk && sentChunk) {
