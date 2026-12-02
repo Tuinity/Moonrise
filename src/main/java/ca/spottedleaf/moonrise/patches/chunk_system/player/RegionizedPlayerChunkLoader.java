@@ -523,12 +523,6 @@ public final class RegionizedPlayerChunkLoader {
             }
         };
 
-        private static boolean wantChunkLoaded(final int centerX, final int centerZ, final int chunkX, final int chunkZ,
-                                               final int sendRadius) {
-            // sendRadius is the view distance, includeNeighbors adds the extra ring as Vanilla does
-            return ChunkTrackingView.isWithinDistance(centerX, centerZ, sendRadius, chunkX, chunkZ, true);
-        }
-
         private static int getClientViewDistance(final ServerPlayer player) {
             final Integer vd = player.requestedViewDistance();
             return vd == null ? -1 : Math.max(0, vd.intValue());
@@ -621,8 +615,14 @@ public final class RegionizedPlayerChunkLoader {
             return configLimit;
         }
 
+        private static boolean wantChunkSent(final int centerX, final int centerZ, final int chunkX, final int chunkZ,
+                                             final int sendRadius) {
+            // sendRadius is the view distance, includeNeighbors adds the extra ring as Vanilla does
+            return ChunkTrackingView.isWithinDistance(centerX, centerZ, sendRadius, chunkX, chunkZ, true);
+        }
+
         private boolean wantChunkSent(final int chunkX, final int chunkZ) {
-            return wantChunkLoaded(this.lastChunkX, this.lastChunkZ, chunkX, chunkZ, this.lastSendDistance);
+            return wantChunkSent(this.lastChunkX, this.lastChunkZ, chunkX, chunkZ, this.lastSendDistance);
         }
 
         private boolean wantChunkTicked(final int chunkX, final int chunkZ) {
@@ -994,10 +994,10 @@ public final class RegionizedPlayerChunkLoader {
                 final int chunkZ = dz + currentChunkZ;
                 final long chunk = CoordinateUtils.getChunkKey(chunkX, chunkZ);
                 final int squareDistance = Math.max(Math.abs(dx), Math.abs(dz));
-                final int manhattanDistance = Math.abs(dx) + Math.abs(dz);
+                //final int manhattanDistance = Math.abs(dx) + Math.abs(dz);
 
-                // wantChunkLoaded already limits the send area to sendViewDistance + 1 (Vanilla's outer ring)
-                final boolean sendChunk = wantChunkLoaded(currentChunkX, currentChunkZ, chunkX, chunkZ, sendViewDistance);
+                // wantChunkSent already limits the send area to sendViewDistance + 1 (Vanilla's outer ring)
+                final boolean sendChunk = wantChunkSent(currentChunkX, currentChunkZ, chunkX, chunkZ, sendViewDistance);
                 final boolean sentChunk = sendChunk ? this.sentChunks.contains(chunk) : this.sentChunks.remove(chunk);
 
                 if (!sendChunk && sentChunk) {
