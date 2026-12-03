@@ -39,8 +39,8 @@
     ],
     "accessWidener": "moonrise.accesswidener",
     "depends": {
-        "fabricloader": ">=0.18.4",
-        "minecraft": "26.4-pre.2",
+        "fabricloader": ">=0.20.1",
+        "minecraft": "26.4-rc.1",
         "fabric-command-api-v2": "*"
     },
     "custom": {
