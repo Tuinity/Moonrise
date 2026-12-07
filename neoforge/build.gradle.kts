@@ -2,6 +2,7 @@ plugins {
     id("net.neoforged.moddev")
     `maven-publish`
     id("platform-conventions")
+    id("xyz.jpenilla.resource-factory-neoforge-convention")
 }
 
 val aw2at = Aw2AtTask.configureDefault(
@@ -60,15 +61,35 @@ dependencies {
     }
 }
 
-tasks.processResources {
-    val properties = mapOf(
-        "version" to project.version,
-        "minecraft_version" to libs.versions.minecraft.get(),
-    )
-    inputs.properties(properties)
-    filesMatching("META-INF/neoforge.mods.toml") {
-        expand(properties)
+neoForgeModsToml {
+    val githubUrl = providers.gradleProperty("github_url").get()
+    license = "GPLv3"
+    issueTrackerUrl = githubUrl
+    showAsResourcePack = false
+    iconFile = "assets/moonrise/icon.png"
+
+    conventionMod("moonrise") {
+        displayName = isolated.rootProject.name
+        displayUrl = githubUrl
+        authors = "Spottedleaf"
+        custom.put("displayTest", simpleCustomValue("IGNORE_ALL_VERSION"))
+        custom.put("ferritecore:disabled_options", simpleCustomValueList(ModMetadata.disabledFerriteCoreOptions))
+
+        dependencies {
+            required("neoforge", "[${libs.versions.neoforge.get()},)")
+            required("minecraft", "(26.2,26.4)")
+
+            incompatible("notenoughcrashes")
+            incompatible("starlight")
+            incompatible("scalablelux") // Starlight fork
+            incompatible("canary") // unofficial Lithium port
+            incompatible("c2me")
+        }
     }
+
+    mixins("moonrise.mixins.json", "moonrise-neoforge.mixins.json")
+
+    custom.put("lithium:options", simpleCustomValueMap(ModMetadata.disabledLithiumOptions.associateWith { false }))
 }
 
 tasks.jar {

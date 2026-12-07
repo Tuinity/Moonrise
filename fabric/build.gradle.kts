@@ -1,9 +1,11 @@
 import net.fabricmc.loom.task.RunGameTask
+import xyz.jpenilla.resourcefactory.fabric.Environment
 
 plugins {
     id("xyz.jpenilla.quiet-fabric-loom")
     `maven-publish`
     id("platform-conventions")
+    id("xyz.jpenilla.resource-factory-fabric-convention")
 }
 
 val gui = providers.gradleProperty("enable_gui").get() == "true"
@@ -55,16 +57,37 @@ if (gui) {
     }
 }
 
-tasks.processResources {
-    val properties = mapOf(
-        "version" to project.version,
-        "minecraft_version" to libs.versions.minecraft.get(),
-        "loader_version" to libs.versions.fabricLoader.get(),
-    )
-    inputs.properties(properties)
-    filesMatching("fabric.mod.json") {
-        expand(properties)
+fabricModJson {
+    val githubUrl = providers.gradleProperty("github_url").get()
+    id = "moonrise"
+    name = isolated.rootProject.name
+    author("Spottedleaf")
+    contact {
+        issues = "$githubUrl/issues"
+        sources = githubUrl
+        homepage = "https://www.curseforge.com/minecraft/mc-mods/moonrise"
+        extra.put("discord", "https://discord.gg/tuinity")
     }
+    license("GPL-3.0-only")
+    icon("assets/moonrise/icon.png")
+    environment = Environment.ANY
+    entrypoint("modmenu", "ca.spottedleaf.moonrise.fabric.MoonriseModMenuHook")
+    clientEntrypoint("ca.spottedleaf.moonrise.fabric.MoonriseFabricClient")
+    mixin("moonrise.mixins.json")
+    mixin("moonrise-fabric.mixins.json")
+    accessWidener = "moonrise.accesswidener"
+
+    depends("fabricloader", ">=${libs.versions.fabricLoader.get()}")
+    depends("minecraft", ">26.2 <26.4")
+    depends("fabric-command-api-v2", "*")
+
+    breaks("notenoughcrashes", "*")
+    breaks("starlight", "*")
+    breaks("scalablelux", "*")
+    breaks("c2me", "*")
+
+    custom("lithium:options", simpleCustomValueMap(ModMetadata.disabledLithiumOptions.associateWith { false }))
+    custom("ferritecore:disabled_options", simpleCustomValueList(ModMetadata.disabledFerriteCoreOptions))
 }
 
 tasks.jar {
