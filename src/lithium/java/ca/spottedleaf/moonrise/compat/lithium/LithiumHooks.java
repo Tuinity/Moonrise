@@ -1,8 +1,7 @@
 package ca.spottedleaf.moonrise.compat.lithium;
 
-import net.caffeinemc.mods.lithium.common.block.entity.SleepingBlockEntity;
+import net.caffeinemc.mods.lithium.common.block.entity.TickingBlockEntityWrapper;
 import net.caffeinemc.mods.lithium.common.world.chunk.ChunkStatusTracker;
-import net.caffeinemc.mods.lithium.mixin.world.block_entity_ticking.sleeping.WrappedBlockEntityTickInvokerAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.TickingBlockEntity;
@@ -19,8 +18,17 @@ public final class LithiumHooks {
         ChunkStatusTracker.onChunkAccessible(serverLevel, chunk);
     }
 
-    public static boolean isSleeping(final TickingBlockEntity ticker) {
-        return ticker instanceof WrappedBlockEntityTickInvokerAccessor wrapper
-            && wrapper.getWrapped() == SleepingBlockEntity.SLEEPING_BLOCK_ENTITY_TICKER;
+    /**
+     * Called before ticking a block entity ticker in place of Lithium's injection into the vanilla block entity
+     * tick loop, which Moonrise replaces. Records the tick time Lithium uses for sleeping hoppers.
+     *
+     * @return whether the ticker is sleeping, in which case its tick is a no-op and may be skipped
+     */
+    public static boolean beforeBlockEntityTick(final TickingBlockEntity ticker, final long gameTime) {
+        if (ticker instanceof TickingBlockEntityWrapper wrapper) {
+            wrapper.lithium$setLastTickTime(gameTime);
+            return wrapper.lithium$isSleeping();
+        }
+        return false;
     }
 }

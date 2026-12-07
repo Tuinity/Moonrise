@@ -66,6 +66,7 @@ abstract class LevelMixin implements LevelAccessor, AutoCloseable {
     )
     private boolean newBlockEntityTick(final Iterator<TickingBlockEntity> ignored) {
         final boolean doTick = this.tickRateManager().runsNormally();
+        final long gameTime = this.getGameTime();
         final ObjectArrayList<TickingBlockEntity> tickList = (ObjectArrayList<TickingBlockEntity>)this.blockEntityTickers;
         // can cast the array, as we used wrap() with the array type
         final TickingBlockEntity[] elements = tickList.elements();
@@ -87,7 +88,8 @@ abstract class LevelMixin implements LevelAccessor, AutoCloseable {
                     continue;
                 }
 
-                if (doTick && !(LoadedMods.LITHIUM && LithiumHooks.isSleeping(tileEntity)) && this.shouldTickBlocksAt(tileEntity.getPos())) {
+                if (doTick && this.shouldTickBlocksAt(tileEntity.getPos())
+                    && !(LoadedMods.LITHIUM && LithiumHooks.beforeBlockEntityTick(tileEntity, gameTime))) {
                     tileEntity.tick();
                     // call mid-tick tasks for chunk system
                     if ((++tickedEntities & 7) == 0) {
