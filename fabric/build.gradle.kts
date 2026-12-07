@@ -1,5 +1,4 @@
 import net.fabricmc.loom.task.RunGameTask
-import net.fabricmc.loom.util.gradle.SourceSetHelper
 
 plugins {
     id("xyz.jpenilla.quiet-fabric-loom")
