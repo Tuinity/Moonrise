@@ -17,7 +17,7 @@ java {
 }
 
 dependencies {
-    testImplementation("org.junit.jupiter:junit-jupiter:${rootProject.property("junit_version")}")
+    testImplementation("org.junit.jupiter:junit-jupiter:${providers.gradleProperty("junit_version").get()}")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -36,8 +36,8 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.named<Jar>("jar").configure {
-    val archivesBaseName = rootProject.base.archivesName.get()
-    val licenseFile = rootProject.file("LICENSE")
+    val archivesBaseName = isolated.rootProject.name
+    val licenseFile = isolated.rootProject.projectDirectory.file("LICENSE")
     from(licenseFile) {
         rename { "${it}_${archivesBaseName}" }
     }

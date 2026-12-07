@@ -7,7 +7,7 @@ plugins {
     id("platform-conventions")
 }
 
-val gui = rootProject.property("enable_gui").toString() == "true"
+val gui = providers.gradleProperty("enable_gui").get() == "true"
 if (gui) {
     sourceSets.create("gui")
 }
@@ -103,7 +103,7 @@ publishMods {
 }
 
 loom {
-    accessWidenerPath.set(rootProject.file("src/main/resources/moonrise.accesswidener"))
+    accessWidenerPath.set(isolated.rootProject.projectDirectory.file("src/main/resources/moonrise.accesswidener"))
     runs.configureEach {
         generateRunConfig = true
     }
