@@ -55,7 +55,7 @@ subprojects {
         }
         changelog = providers.environmentVariable("RELEASE_NOTES")
 
-        val supportedMcVersions = rootProject.property("supported_minecraft_versions").toString().split(',')
+        val supportedMcVersions = providers.gradleProperty("supported_minecraft_versions").get().split(',')
 
         modrinth {
             projectId = "KOHu7RCS"

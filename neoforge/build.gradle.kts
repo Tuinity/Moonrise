@@ -6,7 +6,7 @@ plugins {
 
 val aw2at = Aw2AtTask.configureDefault(
     getProject(),
-    rootProject.layout.projectDirectory.file("src/main/resources/moonrise.accesswidener").getAsFile(),
+    isolated.rootProject.projectDirectory.file("src/main/resources/moonrise.accesswidener").asFile,
     sourceSets.main.get()
 )
 
@@ -36,7 +36,7 @@ neoForge {
     }
 }
 
-val gui = rootProject.property("enable_gui").toString() == "true"
+val gui = providers.gradleProperty("enable_gui").get() == "true"
 
 dependencies {
     runtimeOnly(rootProject.sourceSets.main.get().output)
