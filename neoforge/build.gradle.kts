@@ -79,7 +79,7 @@ neoForgeModsToml {
 
         dependencies {
             required("neoforge", "[${libs.versions.neoforge.get()},)")
-            required("minecraft", "(26.2,26.4)")
+            required("minecraft", "[26.4-rc-2]")
 
             incompatible("notenoughcrashes")
             incompatible("starlight")

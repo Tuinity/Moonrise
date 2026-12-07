@@ -48,6 +48,13 @@ dependencyResolutionManagement {
         maven("https://maven.architectury.dev/") {
             name = "architectury"
         }
+        // NeoForge 26.4 port PR builds: https://github.com/neoforged/NeoForge/pull/3748
+        maven("https://prmaven.neoforged.net/NeoForge/pr3748") {
+            name = "NeoForge PR 3748"
+            mavenContent {
+                includeModule("net.neoforged", "neoforge")
+            }
+        }
     }
     versionCatalogs {
         create("fabricApiLibs") {
@@ -60,9 +67,8 @@ rootProject.name = "Moonrise"
 
 include("fabric")
 findProject(":fabric")!!.name = "Moonrise-Fabric"
-// NeoForge has not published a 26.4 snapshot build yet.
-// include("neoforge")
-// findProject(":neoforge")!!.name = "Moonrise-NeoForge"
+include("neoforge")
+findProject(":neoforge")!!.name = "Moonrise-NeoForge"
 
 // includeBuild("../YamlConfig") // Uncomment to use local YamlConfig
 // includeBuild("../ConcurrentUtil") // Uncomment to use local ConcurrentUtil
