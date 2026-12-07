@@ -1059,6 +1059,16 @@ public final class ChunkHolderManager {
 
         this.removeTicketAtLevel(ChunkTaskScheduler.ENTITY_LOAD, chunkX, chunkZ, MAX_TICKET_LEVEL, entityLoadId);
 
+        if (transientChunk) {
+            // no load was started, so nothing else will queue the holder for unload
+            final ReentrantAreaLock.Node schedulingLock = this.taskScheduler.schedulingLockArea.lock(chunkX, chunkZ);
+            try {
+                current.checkUnload();
+            } finally {
+                this.taskScheduler.schedulingLockArea.unlock(schedulingLock);
+            }
+        }
+
         return ret;
     }
 

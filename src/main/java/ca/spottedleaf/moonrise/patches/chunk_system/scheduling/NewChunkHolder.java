@@ -769,7 +769,7 @@ public final class NewChunkHolder {
     }
 
     // must hold scheduling lock
-    private void checkUnload() {
+    void checkUnload() {
         if (this.unloaded) {
             return;
         }
