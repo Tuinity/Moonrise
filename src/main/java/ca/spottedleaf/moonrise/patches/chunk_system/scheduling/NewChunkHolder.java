@@ -99,6 +99,11 @@ public final class NewChunkHolder {
                 ret.setTransient(transientChunk);
 
                 ((ChunkSystemServerLevel)this.world).moonrise$getEntityLookup().entitySectionLoad(this.chunkX, this.chunkZ, ret);
+
+                if (transientChunk) {
+                    // no entity data load occurs for transient chunks, so we must check unload here
+                    this.checkUnload();
+                }
             } else {
                 // transientChunk = false here
                 ret = this.entityChunk;
