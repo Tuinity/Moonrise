@@ -39,6 +39,6 @@ tasks.named<Jar>("jar").configure {
     val archivesBaseName = isolated.rootProject.name
     val licenseFile = isolated.rootProject.projectDirectory.file("LICENSE.md")
     from(licenseFile) {
-        rename { "${it}_${archivesBaseName}" }
+        rename { "${archivesBaseName}_${it}" }
     }
 }
