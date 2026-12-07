@@ -11,11 +11,15 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 @Mod("moonrise")
 public final class MoonriseNeoForge {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public MoonriseNeoForge(final IEventBus modBus) {
+        NeoForge.EVENT_BUS.addListener((final RegisterCommandsEvent event) -> {
+            MoonriseCommand.register(event.getDispatcher(), event.getCommandSelection());
+        });
         modBus.addListener(FMLClientSetupEvent.class, event -> {
             if (hasCloth()) {
                 ModLoadingContext.get().registerExtensionPoint(
