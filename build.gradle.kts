@@ -4,7 +4,7 @@ import me.modmuss50.mpp.ReleaseType
 plugins {
     id("common-conventions")
     id("net.neoforged.moddev")
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0" apply false
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1" apply false
     id("xyz.jpenilla.quiet-fabric-loom-companion")
 }
 
