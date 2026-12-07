@@ -93,6 +93,37 @@ abstract class ChunkMapMixin extends SimpleRegionStorage implements ChunkHolder.
                     continue;
                 }
                 ((EntityTrackerTrackedEntity)tracker).moonrise$tick(((ChunkSystemEntity)entity).moonrise$getChunkData().nearbyPlayers);
+            }
+        } finally {
+            this.iteratingTrackerEntities = false;
+        }
+
+        return false;
+    }
+
+    /**
+     * @reason Send entity changes using the tracker entity list, once per tick after entities tick.
+     * @author Spottedleaf
+     */
+    @Redirect(
+            method = "sendEntityChanges",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Ljava/util/Iterator;hasNext()Z",
+                    ordinal = 0
+            )
+    )
+    private boolean newSendEntityChanges(final Iterator<?> iterator) {
+        this.iteratingTrackerEntities = true;
+        try {
+            final ReferenceList<Entity> trackerEntities = this.trackerEntities;
+            final Entity[] trackerEntitiesRaw = trackerEntities.getRawDataUnchecked();
+            for (int i = 0, len = trackerEntities.size(); i < len; ++i) {
+                final Entity entity = trackerEntitiesRaw[i];
+                final ChunkMap.TrackedEntity tracker = ((EntityTrackerEntity)entity).moonrise$getTrackedEntity();
+                if (tracker == null) {
+                    continue;
+                }
                 if (((EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
                     || ((ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
                     tracker.serverEntity.sendChanges();
