@@ -1,10 +1,6 @@
-import me.modmuss50.mpp.ModPublishExtension
-import me.modmuss50.mpp.ReleaseType
-
 plugins {
     id("common-conventions")
     id("net.neoforged.moddev")
-    id("me.modmuss50.mod-publish-plugin") version "2.2.1" apply false
     id("xyz.jpenilla.quiet-fabric-loom-companion")
 }
 
@@ -42,34 +38,4 @@ dependencies {
     "lithiumCompileOnly"(libs.lithium.neoforge)
     "architecturyCompileOnly"(libs.architectury)
     compileOnly(sourceSets.getByName("lithium").output)
-}
-
-subprojects {
-    plugins.apply("me.modmuss50.mod-publish-plugin")
-
-    configure<ModPublishExtension> {
-        if (project.version.toString().contains("-beta.")) {
-            type = ReleaseType.BETA
-        } else {
-            type = ReleaseType.STABLE
-        }
-        changelog = providers.environmentVariable("RELEASE_NOTES")
-
-        val supportedMcVersions = providers.gradleProperty("supported_minecraft_versions").get().split(',')
-
-        modrinth {
-            projectId = "KOHu7RCS"
-            accessToken = providers.environmentVariable("MODRINTH_TOKEN")
-            minecraftVersions = supportedMcVersions
-            environment = CLIENT_OR_SERVER_PREFERS_BOTH
-        }
-
-        curseforge {
-            projectId = "1096335"
-            accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
-            minecraftVersions = supportedMcVersions
-            client = true
-            server = true
-        }
-    }
 }

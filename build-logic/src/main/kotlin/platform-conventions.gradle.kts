@@ -1,6 +1,9 @@
+import me.modmuss50.mpp.ReleaseType
+
 plugins {
     id("common-conventions")
     id("com.gradleup.shadow")
+    id("me.modmuss50.mod-publish-plugin")
 }
 
 extensions.create<RunConfigCommon>("runConfigCommon")
@@ -29,4 +32,30 @@ tasks.shadowJar {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
     }
     mergeServiceFiles()
+}
+
+publishMods {
+    if (project.version.toString().contains("-beta.")) {
+        type = ReleaseType.BETA
+    } else {
+        type = ReleaseType.STABLE
+    }
+    changelog = providers.environmentVariable("RELEASE_NOTES")
+
+    val supportedMcVersions = providers.gradleProperty("supported_minecraft_versions").get().split(',')
+
+    modrinth {
+        projectId = "KOHu7RCS"
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+        minecraftVersions = supportedMcVersions
+        environment = CLIENT_OR_SERVER_PREFERS_BOTH
+    }
+
+    curseforge {
+        projectId = "1096335"
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+        minecraftVersions = supportedMcVersions
+        client = true
+        server = true
+    }
 }
