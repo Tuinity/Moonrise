@@ -150,6 +150,11 @@ neoForge.runs.configureEach {
     }
 }
 
+// MDG run tasks don't forward stdin by default; attach it so the server console accepts commands.
+tasks.withType<JavaExec>().configureEach {
+    standardInput = System.`in`
+}
+
 // Compatibility-testing runs: each mod is only loaded in its dedicated client/server run.
 fun Project.compatRuns(name: String, dependency: Any) {
     val compatSourceSet = sourceSets.create("${name}Compat")
