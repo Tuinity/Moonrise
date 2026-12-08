@@ -27,7 +27,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
     id("xyz.jpenilla.quiet-fabric-loom-repositories") version "1.19.350"
     // https://projects.neoforged.net/neoforged/moddevgradle
-    id("net.neoforged.moddev.repositories") version "2.0.149"
+    id("net.neoforged.moddev.repositories") version "2.0.150"
 }
 
 dependencyResolutionManagement {
