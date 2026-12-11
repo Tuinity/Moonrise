@@ -83,6 +83,21 @@ public final class ChunkEntitySlices {
         this.chunkData = chunkData;
     }
 
+    /**
+     * Returns the {@code index}th coordinate of the range {@code [min, max]} when ordered as Vanilla orders
+     * section keys: {@link net.minecraft.core.SectionPos#asLong(int, int, int)} packs the y and z coordinates
+     * as unsigned values, so iterating the sorted keys visits the non-negative coordinates in ascending order
+     * followed by the negative coordinates in ascending order.
+     */
+    public static int getSectionKeyOrdered(final int min, final int max, final int index) {
+        if (min >= 0 || max < 0) {
+            return min + index;
+        }
+
+        // [0, max], then [min, -1]
+        return index <= max ? index : min + (index - (max + 1));
+    }
+
     public static List<Entity> readEntities(final ServerLevel world, final ChunkPos pos, final CompoundTag compoundTag) {
         try (final ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(ChunkAccess.problemPath(pos), LOGGER)) {
             ValueInput valueinput = TagValueInput.create(scopedCollector, world.registryAccess(), compoundTag);
@@ -145,7 +160,7 @@ public final class ChunkEntitySlices {
             return null;
         }
 
-        final Entity[] rawData = this.entities.getRawData();
+        final Entity[] rawData = this.getEntitiesBySectionOrder();
         final List<Entity> collectedEntities = new ArrayList<>(len);
         for (int i = 0; i < len; ++i) {
             final Entity entity = rawData[i];
@@ -164,7 +179,7 @@ public final class ChunkEntitySlices {
     // returns true if this chunk has transient entities remaining
     public boolean unload() {
         final int len = this.entities.size();
-        final Entity[] collectedEntities = Arrays.copyOf(this.entities.getRawData(), len);
+        final Entity[] collectedEntities = this.getEntitiesBySectionOrder();
 
         for (int i = 0; i < len; ++i) {
             final Entity entity = collectedEntities[i];
@@ -193,7 +208,7 @@ public final class ChunkEntitySlices {
             return new ArrayList<>();
         }
 
-        final Entity[] rawData = this.entities.getRawData();
+        final Entity[] rawData = this.getEntitiesBySectionOrder();
         final List<Entity> collectedEntities = new ArrayList<>(len);
         for (int i = 0; i < len; ++i) {
             collectedEntities.add(rawData[i]);
@@ -206,10 +221,43 @@ public final class ChunkEntitySlices {
         return this.entities.size() == 0;
     }
 
+    private static final Entity[] EMPTY_ENTITY_ARRAY = new Entity[0];
+
+    // Vanilla saves, loads and updates the status of the entities in a chunk section by section in section key order,
+    // see PersistentEntitySectionManager#storeChunkSections and PersistentEntitySectionManager#updateChunkStatus
+    private Entity[] getEntitiesBySectionOrder() {
+        final int size = this.entities.size();
+        if (size == 0) {
+            return EMPTY_ENTITY_ARRAY;
+        }
+
+        final Entity[] ret = new Entity[size];
+        final BasicEntityList<Entity>[] entitiesBySection = this.allEntities.entitiesBySection;
+
+        int count = 0;
+        for (int sectionIdx = 0; sectionIdx < entitiesBySection.length; ++sectionIdx) {
+            final BasicEntityList<Entity> list = entitiesBySection[
+                ChunkEntitySlices.getSectionKeyOrdered(this.minSection, this.maxSection, sectionIdx) - this.minSection
+            ];
+
+            if (list == null) {
+                continue;
+            }
+
+            System.arraycopy(list.storage, 0, ret, count, list.size());
+            count += list.size();
+        }
+
+        if (count != size) {
+            throw new IllegalStateException("Entity sections hold " + count + " entities, expected " + size);
+        }
+
+        return ret;
+    }
+
     public void mergeInto(final ChunkEntitySlices slices) {
-        final Entity[] entities = this.entities.getRawData();
-        for (int i = 0, size = Math.min(entities.length, this.entities.size()); i < size; ++i) {
-            final Entity entity = entities[i];
+        final Entity[] entities = this.getEntitiesBySectionOrder();
+        for (final Entity entity : entities) {
             slices.addEntity(entity, ((ChunkSystemEntity)entity).moonrise$getSectionY());
         }
     }
@@ -232,11 +280,9 @@ public final class ChunkEntitySlices {
     public void updateStatus(final FullChunkStatus status, final EntityLookup lookup) {
         this.status = status;
 
-        final Entity[] entities = this.entities.getRawData();
+        final Entity[] entities = this.getEntitiesBySectionOrder();
 
-        for (int i = 0, size = this.entities.size(); i < size; ++i) {
-            final Entity entity = entities[i];
-
+        for (final Entity entity : entities) {
             final Visibility oldVisibility = EntityLookup.getEntityStatus(entity);
             ((ChunkSystemEntity)entity).moonrise$setChunkStatus(status);
             final Visibility newVisibility = EntityLookup.getEntityStatus(entity);
@@ -520,7 +566,8 @@ public final class ChunkEntitySlices {
 
             final BasicEntityList<Entity>[] entitiesBySection = this.entitiesBySection;
 
-            for (int section = min; section <= max; ++section) {
+            for (int sectionIdx = 0, sectionCount = max - min + 1; sectionIdx < sectionCount; ++sectionIdx) {
+                final int section = ChunkEntitySlices.getSectionKeyOrdered(min, max, sectionIdx);
                 final BasicEntityList<Entity> list = entitiesBySection[section - minSection];
 
                 if (list == null) {
@@ -560,7 +607,8 @@ public final class ChunkEntitySlices {
 
             final BasicEntityList<Entity>[] entitiesBySection = this.entitiesBySection;
 
-            for (int section = min; section <= max; ++section) {
+            for (int sectionIdx = 0, sectionCount = max - min + 1; sectionIdx < sectionCount; ++sectionIdx) {
+                final int section = ChunkEntitySlices.getSectionKeyOrdered(min, max, sectionIdx);
                 final BasicEntityList<Entity> list = entitiesBySection[section - minSection];
 
                 if (list == null) {
