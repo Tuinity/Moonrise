@@ -90,6 +90,7 @@
         "collisions.BitSetDiscreteVoxelShapeMixin",
         "collisions.BlockMixin",
         "collisions.BlockPosMixin",
+        "collisions.BlockStateBase$CacheMixin",
         "collisions.BlockStateBaseMixin",
         "collisions.CubeVoxelShapeMixin",
         "collisions.DirectionMixin",
