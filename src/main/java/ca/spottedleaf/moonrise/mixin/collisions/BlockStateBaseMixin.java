@@ -2,12 +2,11 @@ package ca.spottedleaf.moonrise.mixin.collisions;
 
 import ca.spottedleaf.moonrise.patches.collisions.block.CollisionBlockState;
 import ca.spottedleaf.moonrise.patches.collisions.shape.CollisionVoxelShape;
-import com.mojang.serialization.MapCodec;
+import ca.spottedleaf.moonrise.patches.collisions.shape.ShapeInterner;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import it.unimi.dsi.fastutil.HashCommon;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -90,6 +89,36 @@ abstract class BlockStateBaseMixin extends StateHolder<Block, BlockState> implem
     @Unique
     private static boolean isSpecialCollidingBlock(final net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase block) {
         return block.hasLargeCollisionShape() || block.getBlock() instanceof MovingPistonBlock;
+    }
+
+    /**
+     * @reason Deduplicate occlusion shapes across states
+     * @author jpenilla
+     */
+    @ModifyExpressionValue(
+            method = "initCache",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/block/Block;getOcclusionShape(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
+            )
+    )
+    private VoxelShape internOcclusionShape(final VoxelShape shape) {
+        return ShapeInterner.intern(shape);
+    }
+
+    /**
+     * @reason Deduplicate occlusion face shapes across states
+     * @author jpenilla
+     */
+    @ModifyExpressionValue(
+            method = "initCache",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/phys/shapes/VoxelShape;getFaceShape(Lnet/minecraft/core/Direction;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
+            )
+    )
+    private VoxelShape internOcclusionFaceShape(final VoxelShape shape) {
+        return ShapeInterner.intern(shape);
     }
 
     /**
