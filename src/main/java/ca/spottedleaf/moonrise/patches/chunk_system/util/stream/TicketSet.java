@@ -170,7 +170,7 @@ public final class TicketSet extends AbstractSet<Ticket> {
         return true;
     }
 
-    public int expireAndRemoveInto(final Ticket[] array) {
+    public int expireAndRemoveInto(final Ticket[] array, final boolean purge) {
         Objects.checkFromIndexSize(0, this.size, array.length);
 
         int removed = 0;
@@ -184,7 +184,7 @@ public final class TicketSet extends AbstractSet<Ticket> {
             }
 
             final Ticket ticket = tickets[i++];
-            if (!ChunkHolderManager.tickTicket(ticket)) {
+            if (!ChunkHolderManager.tickTicket(ticket, purge)) {
                 continue;
             }
             array[removed++] = ticket;
@@ -197,7 +197,7 @@ public final class TicketSet extends AbstractSet<Ticket> {
 
         for (; i < len; ++i) {
             final Ticket curr = tickets[i];
-            if (!ChunkHolderManager.tickTicket(curr)) { // if test throws we're screwed
+            if (!ChunkHolderManager.tickTicket(curr, purge)) { // if test throws we're screwed
                 tickets[lastIndex++] = curr;
             } else {
                 array[removed++] = curr;

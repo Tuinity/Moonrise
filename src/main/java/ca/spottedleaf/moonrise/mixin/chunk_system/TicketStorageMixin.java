@@ -176,7 +176,7 @@ abstract class TicketStorageMixin extends SavedData implements ChunkSystemTicket
     @Overwrite
     public boolean addTicket(final long pos, final Ticket ticket) {
         final boolean ret = ((ChunkSystemServerLevel)this.chunkMap.level).moonrise$getChunkTaskScheduler().chunkHolderManager
-            .addTicketAtLevel(ticket.getType(), pos, ticket.getTicketLevel(), ((ChunkSystemTicket<?>)ticket).moonrise$getIdentifier());
+            .addTicketAtLevel(ticket.getType(), pos, ticket.getTicketLevel(), ((ChunkSystemTicket<?>)ticket).moonrise$getIdentifier(), ((ChunkSystemTicket<?>)ticket).moonrise$getRemoveDelay(), true);
 
         this.setDirty();
 
