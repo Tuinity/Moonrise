@@ -16,7 +16,7 @@ Moonrise can run on either the client or server, but primarily benefits the serv
 
 | Minecraft version | Status |
 |---|---|
-| **26.4** | **Current** — new optimisations and fixes are developed here |
+| **26.4.1** | **Current** — new optimisations and fixes are developed here |
 | **26.1.2** | **LTS** — applicable optimisations and fixes are backported |
 | All other versions | **Unsupported** — no further updates planned |
 
