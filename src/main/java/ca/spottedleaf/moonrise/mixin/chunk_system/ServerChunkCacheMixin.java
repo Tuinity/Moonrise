@@ -38,6 +38,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 @Mixin(ServerChunkCache.class)
@@ -316,6 +317,24 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
     public void close() throws IOException {
         this.savedDataStorage.close();
         ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.close(true, true);
+    }
+
+    /**
+     * @reason Vanilla does not purge tickets while the tick rate is frozen, but it still applies ticket removals.
+     *         The tickets we add to delay a ticket level decrease must then still be removed.
+     * @author Owen1212055
+     */
+    @Inject(
+            method = "tick",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/server/level/ServerChunkCache;runDistanceManagerUpdates()Z"
+            )
+    )
+    private void tickDelayedTickets(final BooleanSupplier haveTime, final boolean tickChunks, final CallbackInfo ci) {
+        if (tickChunks && !this.level.tickRateManager().runsNormally()) {
+            ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.tick(false);
+        }
     }
 
     /**
