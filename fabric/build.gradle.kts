@@ -79,7 +79,7 @@ fabricModJson {
     accessWidener = "moonrise.accesswidener"
 
     depends("fabricloader", ">=${libs.versions.fabricLoader.get()}")
-    depends("minecraft", "~26.4")
+    depends("minecraft", "~26.4.1")
     depends("fabric-command-api-v2", "*")
 
     breaks("notenoughcrashes", "*")
