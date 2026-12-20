@@ -1,5 +1,4 @@
 import me.modmuss50.mpp.platforms.curseforge.Curseforge
-import net.fabricmc.loom.task.RunGameTask
 import xyz.jpenilla.resourcefactory.fabric.Environment
 
 plugins {
@@ -153,22 +152,18 @@ loom.runs.configureEach {
 
 // Compatibility-testing runs: each mod is only loaded in its dedicated client/server run.
 fun Project.compatRuns(name: String, dependency: Any) {
-    val mods = configurations.create(name)
+    val compatMods = configurations.create(name)
     dependencies.add(name, dependency)
-    val suffix = name.replaceFirstChar { it.uppercase() }
     loom {
         runs {
             register("${name}Client") {
                 client()
+                mods.from(compatMods)
             }
             register("${name}Server") {
                 server()
+                mods.from(compatMods)
             }
-        }
-    }
-    for (runName in listOf("run${suffix}Client", "run${suffix}Server")) {
-        tasks.named(runName, RunGameTask::class.java) {
-            (classpath as ConfigurableFileCollection).from(mods)
         }
     }
 }
