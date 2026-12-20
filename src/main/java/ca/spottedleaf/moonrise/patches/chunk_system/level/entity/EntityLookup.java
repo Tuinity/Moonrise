@@ -579,22 +579,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
@@ -618,22 +628,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
@@ -658,22 +678,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
@@ -698,22 +728,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
@@ -740,22 +780,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
@@ -782,22 +832,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
@@ -824,22 +884,32 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
         final int maxRegionX = maxChunkX >> REGION_SHIFT;
         final int maxRegionZ = maxChunkZ >> REGION_SHIFT;
 
-        for (int currRegionZ = minRegionZ; currRegionZ <= maxRegionZ; ++currRegionZ) {
-            final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
-            final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+        // See EntitySectionStorage#forEachAccessibleNonEmptySection for the order
+        for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
+            final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
+            final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
 
-            for (int currRegionX = minRegionX; currRegionX <= maxRegionX; ++currRegionX) {
-                final ChunkSlicesRegion region = this.getRegion(currRegionX, currRegionZ);
+            // most queries span a single region in z, so look it up once instead of once per chunk column
+            final boolean singleRegionZ = minRegionZ == maxRegionZ;
+            final ChunkSlicesRegion singleRegion = singleRegionZ ? this.getRegion(currRegionX, minRegionZ) : null;
+            if (singleRegionZ && singleRegion == null) {
+                continue;
+            }
 
-                if (region == null) {
-                    continue;
-                }
+            for (int currX = minX; currX <= maxX; ++currX) {
+                // regions never contain both negative and non-negative z, so only the regions need re-ordering
+                for (int regionZIdx = 0, regionZCount = maxRegionZ - minRegionZ + 1; regionZIdx < regionZCount; ++regionZIdx) {
+                    final int currRegionZ = ChunkEntitySlices.getSectionKeyOrdered(minRegionZ, maxRegionZ, regionZIdx);
+                    final ChunkSlicesRegion region = singleRegionZ ? singleRegion : this.getRegion(currRegionX, currRegionZ);
 
-                final int minX = currRegionX == minRegionX ? minChunkX & REGION_MASK : 0;
-                final int maxX = currRegionX == maxRegionX ? maxChunkX & REGION_MASK : REGION_MASK;
+                    if (region == null) {
+                        continue;
+                    }
 
-                for (int currZ = minZ; currZ <= maxZ; ++currZ) {
-                    for (int currX = minX; currX <= maxX; ++currX) {
+                    final int minZ = currRegionZ == minRegionZ ? minChunkZ & REGION_MASK : 0;
+                    final int maxZ = currRegionZ == maxRegionZ ? maxChunkZ & REGION_MASK : REGION_MASK;
+
+                    for (int currZ = minZ; currZ <= maxZ; ++currZ) {
                         final ChunkEntitySlices chunk = region.get(currX | (currZ << REGION_SHIFT));
                         if (chunk == null || !chunk.status.isOrAfter(FullChunkStatus.FULL)) {
                             continue;
