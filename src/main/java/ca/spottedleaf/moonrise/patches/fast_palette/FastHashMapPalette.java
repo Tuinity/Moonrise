@@ -6,6 +6,7 @@ import net.minecraft.network.VarInt;
 import net.minecraft.world.level.chunk.MissingPaletteEntryException;
 import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PaletteResize;
+import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
@@ -133,7 +134,11 @@ public final class FastHashMapPalette<T> implements Palette<T> {
         if (nextId < this.idToValue.length) {
             this.idToValue[nextId] = value;
             this.insertEntryIfAbsent(value, nextId);
-            ++this.size;
+            // note: light tasks read palettes without a lock, so they must see the entry before the size, and the size
+            //       before the block that the caller is going to write
+            VarHandle.storeStoreFence();
+            this.size = nextId + 1;
+            VarHandle.storeStoreFence();
             return nextId;
         }
 
@@ -142,9 +147,8 @@ public final class FastHashMapPalette<T> implements Palette<T> {
 
     @Override
     public boolean maybeHas(final Predicate<T> predicate) {
-        final T[] values = this.idToValue;
         for (int i = 0, len = this.size; i < len; ++i) {
-            if (predicate.test(values[i])) {
+            if (predicate.test(this.valueFor(i))) {
                 return true;
             }
         }
@@ -157,6 +161,21 @@ public final class FastHashMapPalette<T> implements Palette<T> {
 
     @Override
     public T valueFor(final int id) {
+        // note: entries behind size are always null
+        final T[] values = this.idToValue;
+        if (id >= 0 && id < values.length) {
+            final T value = values[id];
+            if (value != null) {
+                return value;
+            }
+        }
+        return this.valueForSlow(id);
+    }
+
+    // weakly ordered CPUs may show a block that was just written to other threads before its palette entry
+    // idFor() orders the writes, so the entry and the size are visible after this fence
+    private T valueForSlow(final int id) {
+        VarHandle.loadLoadFence();
         if (id >= 0 && id < this.size) {
             return this.idToValue[id];
         }
