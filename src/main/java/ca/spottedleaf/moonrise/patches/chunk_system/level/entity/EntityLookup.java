@@ -417,6 +417,12 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
             return false;
         }
 
+        // must happen before any tickets are added
+        if (!ChunkPos.isValid(sectionX, sectionZ)) {
+            LOGGER.warn("Refusing to add entity " + entity.typeHolder().getRegisteredName() + " outside of valid chunk bounds (" + sectionX + "," + sectionZ + ")");
+            return false;
+        }
+
         if (((ChunkSystemEntity)entity).moonrise$isUpdatingSectionStatus()) {
             LOGGER.warn("Entity " + entity + " is currently prevented from being added/removed to world since it is processing section status updates", new Throwable());
             return false;
