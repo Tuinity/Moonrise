@@ -5,8 +5,7 @@ import ca.spottedleaf.moonrise.common.util.WorldUtil;
 import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.doubles.Double2ObjectMap;
 import it.unimi.dsi.fastutil.doubles.Double2ObjectRBTreeMap;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -16,6 +15,7 @@ import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.ai.village.poi.PoiSection;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -28,6 +28,9 @@ import java.util.function.Predicate;
  * Provides optimised access to POI data. All returned values will be identical to vanilla.
  */
 public final class PoiAccess {
+
+    // limit the max preallocated queue size to what vanilla search ranges need
+    private static final int MAX_PREALLOCATED_SECTIONS_XZ = 17 * 17;
 
     public static final boolean LOAD_FOR_SEARCHING = true;
 
@@ -111,26 +114,26 @@ public final class PoiAccess {
         final int upperY = WorldUtil.getMaxSection(poiStorage.levelHeightAccessor);
         final int upperZ = Mth.floor(sourcePosition.getZ() + range) >> 4;
 
+        final int sizeX = upperX - lowerX + 1;
+        final int sizeY = upperY - lowerY + 1;
+        final int sizeZ = upperZ - lowerZ + 1;
+        final int size = sizeX * sizeY * sizeZ;
+
         final int centerX = sourcePosition.getX() >> 4;
         final int centerY = Mth.clamp(sourcePosition.getY() >> 4, lowerY, upperY);
         final int centerZ = sourcePosition.getZ() >> 4;
         final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
 
-        final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
-        final LongOpenHashSet seen = new LongOpenHashSet();
-        seen.add(centerKey);
-        queue.enqueue(centerKey);
+        final LongArrayList queue = new LongArrayList(Math.min(size, MAX_PREALLOCATED_SECTIONS_XZ * sizeY));
+        final BitSet seen = new BitSet(size);
+        seen.set((centerX - lowerX) * sizeY * sizeZ + (centerY - lowerY) * sizeZ + (centerZ - lowerZ));
+        queue.add(centerKey);
 
-        while (!queue.isEmpty()) {
-            final long key = queue.dequeueLong();
+        for (int head = 0; head < queue.size(); ++head) {
+            final long key = queue.getLong(head);
             final int sectionX = CoordinateUtils.getChunkSectionX(key);
             final int sectionY = CoordinateUtils.getChunkSectionY(key);
             final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
-
-            if (sectionX < lowerX || sectionX > upperX || sectionY < lowerY || sectionY > upperY || sectionZ < lowerZ || sectionZ > upperZ) {
-                // out of bound chunk
-                continue;
-            }
 
             final double sectionDistanceSquared = getSmallestDistanceSquared(
                     (double)(sectionX << 4),
@@ -159,9 +162,17 @@ public final class PoiAccess {
                         final int neighbourY = sectionY + dy;
                         final int neighbourZ = sectionZ + dz;
 
-                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
-                        if (seen.add(neighbourKey)) {
-                            queue.enqueue(neighbourKey);
+                        if (neighbourX < lowerX || neighbourX > upperX
+                            || neighbourY < lowerY || neighbourY > upperY
+                            || neighbourZ < lowerZ || neighbourZ > upperZ) {
+                            // out of bound chunk
+                            continue;
+                        }
+
+                        final int neighbourIndex = (neighbourX - lowerX) * sizeY * sizeZ + (neighbourY - lowerY) * sizeZ + (neighbourZ - lowerZ);
+                        if (!seen.get(neighbourIndex)) {
+                            seen.set(neighbourIndex);
+                            queue.add(CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ));
                         }
                     }
                 }
@@ -354,26 +365,26 @@ public final class PoiAccess {
         final int upperY = WorldUtil.getMaxSection(poiStorage.levelHeightAccessor);
         final int upperZ = Mth.floor(sourcePosition.getZ() + range) >> 4;
 
+        final int sizeX = upperX - lowerX + 1;
+        final int sizeY = upperY - lowerY + 1;
+        final int sizeZ = upperZ - lowerZ + 1;
+        final int size = sizeX * sizeY * sizeZ;
+
         final int centerX = sourcePosition.getX() >> 4;
         final int centerY = Mth.clamp(sourcePosition.getY() >> 4, lowerY, upperY);
         final int centerZ = sourcePosition.getZ() >> 4;
         final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
 
-        final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
-        final LongOpenHashSet seen = new LongOpenHashSet();
-        seen.add(centerKey);
-        queue.enqueue(centerKey);
+        final LongArrayList queue = new LongArrayList(Math.min(size, MAX_PREALLOCATED_SECTIONS_XZ * sizeY));
+        final BitSet seen = new BitSet(size);
+        seen.set((centerX - lowerX) * sizeY * sizeZ + (centerY - lowerY) * sizeZ + (centerZ - lowerZ));
+        queue.add(centerKey);
 
-        while (!queue.isEmpty()) {
-            final long key = queue.dequeueLong();
+        for (int head = 0; head < queue.size(); ++head) {
+            final long key = queue.getLong(head);
             final int sectionX = CoordinateUtils.getChunkSectionX(key);
             final int sectionY = CoordinateUtils.getChunkSectionY(key);
             final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
-
-            if (sectionX < lowerX || sectionX > upperX || sectionY < lowerY || sectionY > upperY || sectionZ < lowerZ || sectionZ > upperZ) {
-                // out of bound chunk
-                continue;
-            }
 
             final double sectionDistanceSquared = getSmallestDistanceSquared(
                     (double)(sectionX << 4),
@@ -403,9 +414,17 @@ public final class PoiAccess {
                         final int neighbourY = sectionY + dy;
                         final int neighbourZ = sectionZ + dz;
 
-                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
-                        if (seen.add(neighbourKey)) {
-                            queue.enqueue(neighbourKey);
+                        if (neighbourX < lowerX || neighbourX > upperX
+                            || neighbourY < lowerY || neighbourY > upperY
+                            || neighbourZ < lowerZ || neighbourZ > upperZ) {
+                            // out of bound chunk
+                            continue;
+                        }
+
+                        final int neighbourIndex = (neighbourX - lowerX) * sizeY * sizeZ + (neighbourY - lowerY) * sizeZ + (neighbourZ - lowerZ);
+                        if (!seen.get(neighbourIndex)) {
+                            seen.set(neighbourIndex);
+                            queue.add(CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ));
                         }
                     }
                 }
