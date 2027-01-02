@@ -7,6 +7,7 @@ import ca.spottedleaf.moonrise.common.util.CoordinateUtils;
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import ca.spottedleaf.moonrise.common.util.WorldUtil;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel;
+import ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemLevelChunk;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkHolderManager;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkTaskScheduler;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
@@ -38,6 +39,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 @Mixin(ServerChunkCache.class)
@@ -60,9 +62,17 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
     @Final
     private Set<ChunkHolder> chunkHoldersToBroadcast;
 
+    @Shadow
+    private void clearCache() {
+        throw new UnsupportedOperationException("Implemented via mixin");
+    }
 
     @Unique
     private final ConcurrentChainedLong2ReferenceHashTable<LevelChunk> fullChunks = ConcurrentChainedLong2ReferenceHashTable.createWithCapacity(ConcurrentChainedLong2ReferenceHashTable.defaultCapacity(), 0.25f);
+
+    // advanced whenever Vanilla clears its last chunk cache, and after the ticket purge
+    @Unique
+    private long chunkCacheEpoch;
 
     @Override
     public final void moonrise$setFullChunk(final int chunkX, final int chunkZ, final LevelChunk chunk) {
@@ -84,10 +94,67 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
         this.chunkHoldersToBroadcast.remove(chunkHolder.vanillaChunkHolder);
     }
 
+    /**
+     * Vanilla's getChunkFutureMainThread, which every loading getChunk and getChunkFuture goes through, holds the
+     * requested chunk with an unknown ticket at the requested status's level.
+     */
+    @Unique
+    private void addUnknownTicket(final int chunkX, final int chunkZ, final ChunkStatus toStatus) {
+        ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager
+            .addTicketAtLevel(TicketType.UNKNOWN, CoordinateUtils.getChunkKey(chunkX, chunkZ), ChunkLevel.byStatus(toStatus), null);
+    }
+
+    /**
+     * Vanilla adds an unknown ticket on every loading getChunk call that misses its last chunk cache, which is
+     * cleared every tick, even when the chunk is already loaded. Only add it once per chunk until the cache would
+     * have been cleared.
+     */
+    @Unique
+    private void addUnknownTicket(final NewChunkHolder chunkHolder, final ChunkStatus toStatus) {
+        // epoch and level in one field, so that a reader never sees the epoch of one add with the level of another
+        final long key = (this.chunkCacheEpoch << 8) | (long)ChunkLevel.byStatus(toStatus);
+        if (chunkHolder.lastUnknownTicket == key) {
+            return;
+        }
+        chunkHolder.lastUnknownTicket = key;
+        this.addUnknownTicket(chunkHolder.chunkX, chunkHolder.chunkZ, toStatus);
+    }
+
+    /**
+     * @reason Track when Vanilla's last chunk cache is cleared, see {@link #addUnknownTicket}
+     * @author Owen1212055
+     */
+    @Inject(
+            method = "clearCache",
+            at = @At("HEAD")
+    )
+    private void advanceChunkCacheEpoch(final CallbackInfo ci) {
+        ++this.chunkCacheEpoch;
+    }
+
+    /**
+     * @reason The purge expires the unknown tickets added before it. Vanilla's last chunk cache only holds 4
+     *         chunks and is cleared whenever the ticket updates after the purge change anything, so a chunk read
+     *         again later in the tick almost always gets a new unknown ticket, see {@link #addUnknownTicket}
+     * @author Owen1212055
+     */
+    @Inject(
+            method = "tick",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/TicketStorage;purgeStaleTickets(Lnet/minecraft/server/level/ChunkMap;)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void advanceChunkCacheEpochOnPurge(final BooleanSupplier haveTime, final boolean tickChunks, final CallbackInfo ci) {
+        ++this.chunkCacheEpoch;
+    }
+
     @Unique
     private ChunkAccess syncLoad(final int chunkX, final int chunkZ, final ChunkStatus toStatus) {
         final ChunkTaskScheduler chunkTaskScheduler = ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler();
         final CompletableFuture<ChunkAccess> completable = new CompletableFuture<>();
+        this.addUnknownTicket(chunkX, chunkZ, toStatus);
         chunkTaskScheduler.scheduleChunkLoad(
                 chunkX, chunkZ, toStatus, true, Priority.BLOCKING,
                 completable::complete
@@ -125,6 +192,9 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
         final ChunkAccess ifPresent = currentChunk == null ? null : currentChunk.getChunkIfPresent(toStatus);
 
         if (ifPresent != null && (toStatus != ChunkStatus.FULL || currentChunk.isFullChunkReady())) {
+            if (load) {
+                this.addUnknownTicket(currentChunk, toStatus);
+            }
             return ifPresent;
         }
 
@@ -152,6 +222,9 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
             final LevelChunk ret = this.fullChunks.get(CoordinateUtils.getChunkKey(chunkX, chunkZ));
 
             if (ret != null) {
+                if (load) {
+                    this.addUnknownTicket(((ChunkSystemLevelChunk)ret).moonrise$getChunkHolder(), toStatus);
+                }
                 return ret;
             }
 
@@ -240,6 +313,10 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
                                                                               final boolean create, final boolean intendingToBlock) {
         TickThread.ensureTickThread(this.level, chunkX, chunkZ, "Scheduling chunk load off-main");
 
+        if (create) {
+            this.addUnknownTicket(chunkX, chunkZ, toStatus);
+        }
+
         final int minLevel = ChunkLevel.byStatus(toStatus);
         final NewChunkHolder chunkHolder = ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(chunkX, chunkZ);
 
@@ -294,7 +371,11 @@ abstract class ServerChunkCacheMixin extends ChunkSource implements ChunkSystemS
      */
     @Overwrite
     public boolean runDistanceManagerUpdates() {
-        return ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
+        final boolean updated = ((ChunkSystemServerLevel)this.level).moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
+        if (updated) {
+            this.clearCache();
+        }
+        return updated;
     }
 
     /**
