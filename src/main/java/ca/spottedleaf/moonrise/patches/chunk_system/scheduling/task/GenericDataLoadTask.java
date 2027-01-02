@@ -451,7 +451,7 @@ public abstract class GenericDataLoadTask<OnMain,FinalCompletion> {
                     // no return - we need to propagate priority
                 }
 
-                if (!priority.isHigherPriority(curr & ~PRIORITY_FLAGS)) {
+                if (!priority.isLowerPriority(curr & ~PRIORITY_FLAGS)) {
                     return;
                 }
 
@@ -529,7 +529,7 @@ public abstract class GenericDataLoadTask<OnMain,FinalCompletion> {
                     // no return - we need to propagate priority
                 }
 
-                if (!priority.isLowerPriority(curr & ~PRIORITY_FLAGS)) {
+                if (!priority.isHigherPriority(curr & ~PRIORITY_FLAGS)) {
                     return;
                 }
 
