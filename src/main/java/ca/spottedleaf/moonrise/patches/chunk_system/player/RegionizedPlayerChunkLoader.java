@@ -27,6 +27,7 @@ import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSimulationDistancePacket;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -433,8 +434,14 @@ public final class RegionizedPlayerChunkLoader {
 
         private void sendChunk(final int chunkX, final int chunkZ) {
             if (this.sentChunks.add(CoordinateUtils.getChunkKey(chunkX, chunkZ))) {
-                ((ChunkSystemChunkHolder)((ChunkSystemServerLevel)this.world).moonrise$getChunkTaskScheduler().chunkHolderManager
-                        .getChunkHolder(chunkX, chunkZ).vanillaChunkHolder).moonrise$addReceivedChunk(this.player);
+                final ChunkHolder holder = ((ChunkSystemServerLevel)this.world).moonrise$getChunkTaskScheduler().chunkHolderManager
+                        .getChunkHolder(chunkX, chunkZ).vanillaChunkHolder;
+                ((ChunkSystemChunkHolder)holder).moonrise$addReceivedChunk(this.player);
+
+                // If the chunk stopped being sendable while it had changes to broadcast, then the holder is no longer queued for
+                // broadcast but still has its changes. It will not queue itself again until they are broadcast (see ChunkHolder#blockChanged),
+                // so without this no block or light update would ever be sent for this chunk again. Vanilla does this in ChunkMap#onChunkReadyToSend.
+                this.world.getChunkSource().onChunkReadyToSend(holder);
 
                 final LevelChunk chunk = ((ChunkSystemLevel)this.world).moonrise$getFullChunkIfLoaded(chunkX, chunkZ);
 
